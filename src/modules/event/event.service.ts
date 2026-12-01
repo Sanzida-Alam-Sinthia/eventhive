@@ -105,9 +105,187 @@ const getSingleEventFromDB = async (id: number) => {
 
   return event.rows[0];
 };
+const updateEventIntoDB = async (
+  id: number,
+  organizer_id: number,
+  payload: {
+    title?: string;
+    description?: string;
+    category?: string;
+    date?: string;
+    location?: string;
+    total_seats?: number;
+    price?: number;
+  },
+) => {
+  const event = await pool.query(
+    `SELECT * FROM events WHERE id = $1`,
+    [id],
+  );
+
+  if (event.rowCount === 0) {
+    throw new Error("event not found");
+  }
+
+  if (event.rows[0].organizer_id !== organizer_id) {
+    throw new Error("not the owner");
+  }
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("Validation Error");
+  }
+
+  const updatableFields = [
+    "title",
+    "description",
+    "category",
+    "date",
+    "location",
+    "total_seats",
+    "price",
+  ] as const;
+
+  const fields: string[] = [];
+  const values: (string | number)[] = [];
+
+  for (const field of updatableFields) {
+    const value = payload[field];
+
+    if (value !== undefined) {
+      if (field === "total_seats") {
+        if (
+          typeof value !== "number" ||
+          !Number.isInteger(value) ||
+          value <= 0 ||
+          value > 2147483647
+        ) {
+          throw new Error("Invalid total seats");
+        }
+      } else if (field === "price") {
+        if (
+          typeof value !== "number" ||
+          !Number.isFinite(value) ||
+          value < 0 ||
+          value > 99999999.99 ||
+          Number(value.toFixed(2)) !== value
+        ) {
+          throw new Error("Invalid price");
+        }
+      } else {
+        if (typeof value !== "string" || value.trim() === "") {
+          throw new Error(`Invalid ${field}`);
+        }
+
+        if (field === "date" && Number.isNaN(Date.parse(value))) {
+          throw new Error("Invalid date");
+        }
+
+        if (
+          (field === "title" && value.length > 255) ||
+          (field === "category" && value.length > 100)
+        ) {
+          throw new Error(`Invalid ${field}`);
+        }
+      }
+
+      values.push(value);
+      fields.push(`${field} = $${values.length}`);
+    }
+  }
+
+  if (fields.length === 0) {
+    throw new Error("No fields provided for update");
+  }
+
+  if (payload.total_seats !== undefined) {
+    const bookings = await pool.query(
+      `
+      SELECT COALESCE(SUM(tickets_booked), 0) AS sold
+      FROM bookings
+      WHERE event_id = $1 AND status = 'confirmed'
+      `,
+      [id],
+    );
+
+    const sold = Number(bookings.rows[0].sold);
+    const available_seats = payload.total_seats - sold;
+
+    if (available_seats < 0) {
+      throw new Error(
+        "Total seats cannot be lower than tickets already sold",
+      );
+    }
+
+    values.push(available_seats);
+    fields.push(`available_seats = $${values.length}`);
+  }
+
+  fields.push("updated_at = NOW()");
+
+  values.push(id);
+
+  const result = await pool.query(
+    `
+    UPDATE events
+    SET ${fields.join(", ")}
+    WHERE id = $${values.length}
+    RETURNING *
+    `,
+    values,
+  );
+
+  if (result.rowCount === 0) {
+    throw new Error("event not found");
+  }
+
+  return result.rows[0];
+};
+const deleteEventFromDB = async (
+  id: number,
+  organizer_id: number,
+) => {
+  const event = await pool.query(
+    `SELECT * FROM events WHERE id = $1`,
+    [id],
+  );
+
+  if (event.rowCount === 0) {
+    throw new Error("event not found");
+  }
+
+  if (event.rows[0].organizer_id !== organizer_id) {
+    throw new Error("not the owner");
+  }
+
+  const bookings = await pool.query(
+    `
+    SELECT id FROM bookings
+    WHERE event_id = $1 AND status = 'confirmed'
+    LIMIT 1
+    `,
+    [id],
+  );
+
+  if (bookings.rows.length > 0) {
+    throw new Error("event has confirmed bookings");
+  }
+
+  const result = await pool.query(
+    `DELETE FROM events WHERE id = $1`,
+    [id],
+  );
+
+  if (result.rowCount === 0) {
+    throw new Error("event not found");
+  }
+
+  return null;
+};
 
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
+  updateEventIntoDB,
+  deleteEventFromDB,
 };
