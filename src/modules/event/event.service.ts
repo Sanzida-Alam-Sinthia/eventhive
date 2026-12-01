@@ -52,7 +52,62 @@ const createEventIntoDB = async (
 
   return event.rows[0];
 };
+const getAllEventsFromDB = async (search?: string) => {
+  if (search) {
+    const events = await pool.query(
+      `
+      SELECT * FROM events
+      WHERE title ILIKE $1 OR description ILIKE $1
+      ORDER BY created_at DESC
+      `,
+      [`%${search}%`],
+    );
+
+    return events.rows;
+  }
+
+  const events = await pool.query(
+    `
+    SELECT * FROM events
+    ORDER BY created_at DESC
+    `,
+  );
+
+  return events.rows;
+};
+const getSingleEventFromDB = async (id: number) => {
+  const event = await pool.query(
+    `
+    SELECT
+      events.id,
+      events.title,
+      events.description,
+      events.category,
+      events.date,
+      events.location,
+      events.total_seats,
+      events.available_seats,
+      events.price,
+      events.organizer_id,
+      json_build_object(
+        'id', users.id,
+        'name', users.name,
+        'email', users.email
+      ) AS organizer,
+      events.created_at,
+      events.updated_at
+    FROM events
+    INNER JOIN users ON events.organizer_id = users.id
+    WHERE events.id = $1
+    `,
+    [id],
+  );
+
+  return event.rows[0];
+};
 
 export const eventService = {
   createEventIntoDB,
+  getAllEventsFromDB,
+  getSingleEventFromDB,
 };
