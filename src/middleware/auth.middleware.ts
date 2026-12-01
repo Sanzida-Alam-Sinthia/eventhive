@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import config from "../config/env.js";
+import AppError from "../utils/AppError.js";
 
 type Role = "attendee" | "organizer";
 
@@ -21,13 +22,9 @@ const auth = (...roles: Role[]) => {
       const authorization = req.headers.authorization;
 
       if (!authorization) {
-        return res.status(401).json({
-          success: false,
-          message: "Unauthorized access!!",
-        });
+        throw new AppError(401, "Unauthorized access!!");
       }
 
-      
       const token = authorization.startsWith("Bearer ")
         ? authorization.slice(7)
         : authorization;
@@ -37,27 +34,18 @@ const auth = (...roles: Role[]) => {
         config.jwt_secret,
       ) as JwtPayload;
 
-     
       if (
         !Number.isInteger(decode.id) ||
         decode.id <= 0 ||
         (decode.role !== "attendee" && decode.role !== "organizer")
       ) {
-        return res.status(401).json({
-          success: false,
-          message: "Unauthorized access!!",
-        });
+        throw new AppError(401, "Unauthorized access!!");
       }
 
-      
       if (roles.length && !roles.includes(decode.role)) {
-        return res.status(403).json({
-          success: false,
-          message: "Forbidden!!",
-        });
+        throw new AppError(403, "Forbidden!!");
       }
 
-      
       req.user = {
         id: decode.id,
         role: decode.role,
@@ -66,10 +54,7 @@ const auth = (...roles: Role[]) => {
       next();
     } catch (error) {
       if (error instanceof jwt.JsonWebTokenError) {
-        return res.status(401).json({
-          success: false,
-          message: "Unauthorized access!!",
-        });
+        return next(new AppError(401, "Unauthorized access!!"));
       }
 
       next(error);

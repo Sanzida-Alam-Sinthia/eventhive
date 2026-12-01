@@ -1,7 +1,12 @@
-import type { Request, Response } from "express";
-import { eventService } from "./event.service";
+import type { Request, Response, NextFunction } from "express";
+import { eventService } from "./event.service.js";
+import AppError from "../../utils/AppError.js";
 
-const createEvent = async (req: Request, res: Response) => {
+const createEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const organizer_id = req.user!.id;
 
@@ -16,15 +21,15 @@ const createEvent = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    console.log(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
-const getAllEvents = async (req: Request, res: Response) => {
+
+const getAllEvents = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const search = req.query.search as string | undefined;
 
@@ -36,32 +41,26 @@ const getAllEvents = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    console.log(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
-const getSingleEvent = async (req: Request, res: Response) => {
+
+const getSingleEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const id = Number(req.params.id);
 
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid event ID",
-      });
+    if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+      throw new AppError(400, "Invalid event ID");
     }
 
     const result = await eventService.getSingleEventFromDB(id);
 
     if (!result) {
-      return res.status(404).json({
-        success: false,
-        message: "Event not found",
-      });
+      throw new AppError(404, "Event not found");
     }
 
     res.status(200).json({
@@ -70,24 +69,21 @@ const getSingleEvent = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    console.log(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
-const updateEvent = async (req: Request, res: Response) => {
+
+const updateEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const id = Number(req.params.id);
     const organizer_id = req.user!.id;
 
     if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid event ID",
-      });
+      throw new AppError(400, "Invalid event ID");
     }
 
     const result = await eventService.updateEventIntoDB(
@@ -102,50 +98,21 @@ const updateEvent = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    const message = (error as Error)?.message || "";
-
-    if (message === "event not found") {
-      return res.status(404).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (message === "not the owner") {
-      return res.status(403).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (
-      message === "Validation Error" ||
-      message.startsWith("Invalid ") ||
-      message === "No fields provided for update" ||
-      message === "Total seats cannot be lower than tickets already sold"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message,
-      });
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
-const deleteEvent = async (req: Request, res: Response) => {
+
+const deleteEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const id = Number(req.params.id);
     const organizer_id = req.user!.id;
 
     if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid event ID",
-      });
+      throw new AppError(400, "Invalid event ID");
     }
 
     const result = await eventService.deleteEventFromDB(
@@ -159,35 +126,10 @@ const deleteEvent = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    const message = (error as Error)?.message || "";
-
-    if (message === "event not found") {
-      return res.status(404).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (message === "not the owner") {
-      return res.status(403).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (message === "event has confirmed bookings") {
-      return res.status(400).json({
-        success: false,
-        message,
-      });
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
+
 export const eventController = {
   createEvent,
   getAllEvents,

@@ -1,4 +1,7 @@
-import { pool } from "../../config/db";
+import { pool } from "../../config/db.js";
+import AppError from "../../utils/AppError.js";
+
+
 
 const createEventIntoDB = async (
   payload: {
@@ -52,6 +55,7 @@ const createEventIntoDB = async (
 
   return event.rows[0];
 };
+
 const getAllEventsFromDB = async (search?: string) => {
   if (search) {
     const events = await pool.query(
@@ -75,6 +79,7 @@ const getAllEventsFromDB = async (search?: string) => {
 
   return events.rows;
 };
+
 const getSingleEventFromDB = async (id: number) => {
   const event = await pool.query(
     `
@@ -105,6 +110,7 @@ const getSingleEventFromDB = async (id: number) => {
 
   return event.rows[0];
 };
+
 const updateEventIntoDB = async (
   id: number,
   organizer_id: number,
@@ -124,15 +130,15 @@ const updateEventIntoDB = async (
   );
 
   if (event.rowCount === 0) {
-    throw new Error("event not found");
+    throw new AppError(404, "event not found");
   }
 
   if (event.rows[0].organizer_id !== organizer_id) {
-    throw new Error("not the owner");
+    throw new AppError(403, "not the owner");
   }
 
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new Error("Validation Error");
+    throw new AppError(400, "Validation Error");
   }
 
   const updatableFields = [
@@ -159,7 +165,7 @@ const updateEventIntoDB = async (
           value <= 0 ||
           value > 2147483647
         ) {
-          throw new Error("Invalid total seats");
+          throw new AppError(400, "Invalid total seats");
         }
       } else if (field === "price") {
         if (
@@ -169,22 +175,22 @@ const updateEventIntoDB = async (
           value > 99999999.99 ||
           Number(value.toFixed(2)) !== value
         ) {
-          throw new Error("Invalid price");
+          throw new AppError(400, "Invalid price");
         }
       } else {
         if (typeof value !== "string" || value.trim() === "") {
-          throw new Error(`Invalid ${field}`);
+          throw new AppError(400, `Invalid ${field}`);
         }
 
         if (field === "date" && Number.isNaN(Date.parse(value))) {
-          throw new Error("Invalid date");
+          throw new AppError(400, "Invalid date");
         }
 
         if (
           (field === "title" && value.length > 255) ||
           (field === "category" && value.length > 100)
         ) {
-          throw new Error(`Invalid ${field}`);
+          throw new AppError(400, `Invalid ${field}`);
         }
       }
 
@@ -194,7 +200,7 @@ const updateEventIntoDB = async (
   }
 
   if (fields.length === 0) {
-    throw new Error("No fields provided for update");
+    throw new AppError(400, "No fields provided for update");
   }
 
   if (payload.total_seats !== undefined) {
@@ -211,7 +217,8 @@ const updateEventIntoDB = async (
     const available_seats = payload.total_seats - sold;
 
     if (available_seats < 0) {
-      throw new Error(
+      throw new AppError(
+        400,
         "Total seats cannot be lower than tickets already sold",
       );
     }
@@ -235,11 +242,12 @@ const updateEventIntoDB = async (
   );
 
   if (result.rowCount === 0) {
-    throw new Error("event not found");
+    throw new AppError(404, "event not found");
   }
 
   return result.rows[0];
 };
+
 const deleteEventFromDB = async (
   id: number,
   organizer_id: number,
@@ -250,11 +258,11 @@ const deleteEventFromDB = async (
   );
 
   if (event.rowCount === 0) {
-    throw new Error("event not found");
+    throw new AppError(404, "event not found");
   }
 
   if (event.rows[0].organizer_id !== organizer_id) {
-    throw new Error("not the owner");
+    throw new AppError(403, "not the owner");
   }
 
   const bookings = await pool.query(
@@ -267,7 +275,7 @@ const deleteEventFromDB = async (
   );
 
   if (bookings.rows.length > 0) {
-    throw new Error("event has confirmed bookings");
+    throw new AppError(400, "event has confirmed bookings");
   }
 
   const result = await pool.query(
@@ -276,7 +284,7 @@ const deleteEventFromDB = async (
   );
 
   if (result.rowCount === 0) {
-    throw new Error("event not found");
+    throw new AppError(404, "event not found");
   }
 
   return null;

@@ -1,7 +1,7 @@
-import { type Request, type Response } from "express";
+import { type NextFunction, type Request, type Response } from "express";
 import { authService } from "./auth.service";
 
-const signupUser = async (req: Request, res: Response) => {
+const signupUser = async (req: Request, res: Response, next:NextFunction) => {
     try{
         const result = await authService.signupUserIntoDB(req.body);
 
@@ -12,16 +12,13 @@ const signupUser = async (req: Request, res: Response) => {
     });
     }
     catch(error){
-    console.log(error);
-    res.status(501).json({
-    success: false,
-    message: "Signup is not successful",
-  });
-    }
+    next(error)
+  };
+    
   
 };
 
-const loginUser = async (req: Request, res: Response) => {
+const loginUser = async (req: Request, res: Response, next:NextFunction) => {
   try {
     const result = await authService.loginUserIntoDB(req.body);
 
@@ -32,21 +29,7 @@ const loginUser = async (req: Request, res: Response) => {
     });
   } 
   catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Invalid credentials!!"
-    ) {
-      res.status(401).json({
-        success: false,
-        message: error?.message,
-      });
-      return;
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
 

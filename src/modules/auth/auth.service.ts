@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import { pool } from "../../config/db.js";
 import jwt from "jsonwebtoken";
 import config from "../../config/env.js";
+import AppError from "../../utils/AppError.js";
 
 const signupUserIntoDB = async (payload: {
   name: string;
@@ -39,7 +40,7 @@ const loginUserIntoDB = async (payload: {
   );
 
   if (user.rowCount === 0) {
-    throw new Error("Invalid credentials!!");
+    throw new AppError(401, "Invalid credentials!!");
   }
 
   const matchPassword = await bcrypt.compare(
@@ -48,7 +49,7 @@ const loginUserIntoDB = async (payload: {
   );
 
   if (!matchPassword) {
-    throw new Error("Invalid credentials!!");
+    throw new AppError(401, "Invalid credentials!!");
   }
 
   const jwtPayload = {
