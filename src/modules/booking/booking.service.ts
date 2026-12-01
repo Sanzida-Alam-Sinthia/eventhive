@@ -121,8 +121,105 @@ const getUserBookingsFromDB = async (attendee_id: number) => {
 
   return bookings.rows;
 };
+const cancelBookingFromDB = async (
+  id: number,
+  attendee_id: number,
+) => {
+  const booking = await pool.query(
+    `
+    SELECT bookings.*, events.date AS event_date
+    FROM bookings
+    INNER JOIN events ON bookings.event_id = events.id
+    WHERE bookings.id = $1
+    `,
+    [id],
+  );
+
+  if (booking.rowCount === 0) {
+    throw new Error("booking not found");
+  }
+
+  const selectedBooking = booking.rows[0];
+
+  if (selectedBooking.attendee_id !== attendee_id) {
+    throw new Error("booking belongs to another user");
+  }
+
+  if (selectedBooking.status === "cancelled") {
+    throw new Error("already cancelled");
+  }
+
+  if (new Date(selectedBooking.event_date).getTime() <= Date.now()) {
+    throw new Error("event already passed");
+  }
+
+  const result = await pool.query(
+    `
+    WITH cancelled_booking AS (
+      UPDATE bookings
+      SET status = 'cancelled',
+          updated_at = NOW()
+      WHERE id = $1
+        AND attendee_id = $2
+        AND status = 'confirmed'
+        AND EXISTS (
+          SELECT 1 FROM events
+          WHERE events.id = bookings.event_id
+            AND events.date > NOW()
+        )
+      RETURNING *
+    ),
+    updated_event AS (
+      UPDATE events
+      SET available_seats = available_seats + cancelled_booking.tickets_booked,
+          updated_at = NOW()
+      FROM cancelled_booking
+      WHERE events.id = cancelled_booking.event_id
+      RETURNING events.id
+    )
+    SELECT cancelled_booking.*
+    FROM cancelled_booking
+    INNER JOIN updated_event
+      ON cancelled_booking.event_id = updated_event.id
+    `,
+    [id, attendee_id],
+  );
+
+  if (result.rowCount === 0) {
+    const currentBooking = await pool.query(
+      `
+      SELECT bookings.*, events.date AS event_date
+      FROM bookings
+      INNER JOIN events ON bookings.event_id = events.id
+      WHERE bookings.id = $1
+      `,
+      [id],
+    );
+
+    if (currentBooking.rowCount === 0) {
+      throw new Error("booking not found");
+    }
+
+    if (currentBooking.rows[0].attendee_id !== attendee_id) {
+      throw new Error("booking belongs to another user");
+    }
+
+    if (currentBooking.rows[0].status === "cancelled") {
+      throw new Error("already cancelled");
+    }
+
+    if (new Date(currentBooking.rows[0].event_date).getTime() <= Date.now()) {
+      throw new Error("event already passed");
+    }
+
+    throw new Error("Internal Server Error");
+  }
+
+  return result.rows[0];
+};
 
 export const bookingService = {
   createBookingIntoDB,
   getUserBookingsFromDB,
+  cancelBookingFromDB,
 };
