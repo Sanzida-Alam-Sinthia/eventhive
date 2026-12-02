@@ -1,4 +1,6 @@
 import { pool } from "../../config/db";
+import AppError from "../../utils/AppError";
+
 
 const createBookingIntoDB = async (
   payload: {
@@ -8,7 +10,7 @@ const createBookingIntoDB = async (
   attendee_id: number,
 ) => {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new Error("Validation Error");
+    throw new AppError(400, "Validation Error");
   }
 
   const { event_id, tickets_booked } = payload;
@@ -21,7 +23,7 @@ const createBookingIntoDB = async (
     tickets_booked <= 0 ||
     tickets_booked > 2147483647
   ) {
-    throw new Error("Validation Error");
+    throw new AppError(400, "Validation Error");
   }
 
   const event = await pool.query(
@@ -30,21 +32,21 @@ const createBookingIntoDB = async (
   );
 
   if (event.rowCount === 0) {
-    throw new Error("event not found");
+    throw new AppError(404, "event not found");
   }
 
   const selectedEvent = event.rows[0];
 
   if (selectedEvent.organizer_id === attendee_id) {
-    throw new Error("cannot book own event");
+    throw new AppError(403, "cannot book own event");
   }
 
   if (new Date(selectedEvent.date).getTime() <= Date.now()) {
-    throw new Error("event already passed");
+    throw new AppError(400, "event already passed");
   }
 
   if (selectedEvent.available_seats < tickets_booked) {
-    throw new Error("insufficient seats");
+    throw new AppError(400, "insufficient seats");
   }
 
   const booking = await pool.query(
@@ -80,22 +82,23 @@ const createBookingIntoDB = async (
     );
 
     if (currentEvent.rowCount === 0) {
-      throw new Error("event not found");
+      throw new AppError(404, "event not found");
     }
 
     if (currentEvent.rows[0].organizer_id === attendee_id) {
-      throw new Error("cannot book own event");
+      throw new AppError(403, "cannot book own event");
     }
 
     if (new Date(currentEvent.rows[0].date).getTime() <= Date.now()) {
-      throw new Error("event already passed");
+      throw new AppError(400, "event already passed");
     }
 
-    throw new Error("insufficient seats");
+    throw new AppError(400, "insufficient seats");
   }
 
   return booking.rows[0];
 };
+
 const getUserBookingsFromDB = async (attendee_id: number) => {
   const bookings = await pool.query(
     `
@@ -121,6 +124,7 @@ const getUserBookingsFromDB = async (attendee_id: number) => {
 
   return bookings.rows;
 };
+
 const cancelBookingFromDB = async (
   id: number,
   attendee_id: number,
@@ -136,21 +140,21 @@ const cancelBookingFromDB = async (
   );
 
   if (booking.rowCount === 0) {
-    throw new Error("booking not found");
+    throw new AppError(404, "booking not found");
   }
 
   const selectedBooking = booking.rows[0];
 
   if (selectedBooking.attendee_id !== attendee_id) {
-    throw new Error("booking belongs to another user");
+    throw new AppError(403, "booking belongs to another user");
   }
 
   if (selectedBooking.status === "cancelled") {
-    throw new Error("already cancelled");
+    throw new AppError(409, "already cancelled");
   }
 
   if (new Date(selectedBooking.event_date).getTime() <= Date.now()) {
-    throw new Error("event already passed");
+    throw new AppError(400, "event already passed");
   }
 
   const result = await pool.query(
@@ -197,22 +201,22 @@ const cancelBookingFromDB = async (
     );
 
     if (currentBooking.rowCount === 0) {
-      throw new Error("booking not found");
+      throw new AppError(404, "booking not found");
     }
 
     if (currentBooking.rows[0].attendee_id !== attendee_id) {
-      throw new Error("booking belongs to another user");
+      throw new AppError(403, "booking belongs to another user");
     }
 
     if (currentBooking.rows[0].status === "cancelled") {
-      throw new Error("already cancelled");
+      throw new AppError(409, "already cancelled");
     }
 
     if (new Date(currentBooking.rows[0].event_date).getTime() <= Date.now()) {
-      throw new Error("event already passed");
+      throw new AppError(400, "event already passed");
     }
 
-    throw new Error("Internal Server Error");
+    throw new AppError(500, "Internal Server Error");
   }
 
   return result.rows[0];

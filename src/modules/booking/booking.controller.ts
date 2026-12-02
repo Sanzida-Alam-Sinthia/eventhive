@@ -1,8 +1,12 @@
-import type { Request, Response } from "express";
+import type { Request, Response, NextFunction } from "express";
 import { bookingService } from "./booking.service";
+import AppError from "../../utils/AppError";
 
-
-const createBooking = async (req: Request, res: Response) => {
+const createBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const attendee_id = req.user!.id;
 
@@ -17,40 +21,15 @@ const createBooking = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    const message = (error as Error)?.message || "";
-
-    if (message === "event not found") {
-      return res.status(404).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (message === "cannot book own event") {
-      return res.status(403).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (
-      message === "Validation Error" ||
-      message === "event already passed" ||
-      message === "insufficient seats"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message,
-      });
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
-const getUserBookings = async (req: Request, res: Response) => {
+
+const getUserBookings = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const attendee_id = req.user!.id;
 
@@ -64,22 +43,21 @@ const getUserBookings = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
-const cancelBooking = async (req: Request, res: Response) => {
+
+const cancelBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const id = Number(req.params.id);
     const attendee_id = req.user!.id;
 
     if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
-      return res.status(400).json({
-        success: false,
-        message: "invalid id",
-      });
+      throw new AppError(400, "invalid id");
     }
 
     const result = await bookingService.cancelBookingFromDB(
@@ -93,40 +71,7 @@ const cancelBooking = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error) {
-    const message = (error as Error)?.message || "";
-
-    if (message === "booking not found") {
-      return res.status(404).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (message === "booking belongs to another user") {
-      return res.status(403).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (message === "already cancelled") {
-      return res.status(409).json({
-        success: false,
-        message,
-      });
-    }
-
-    if (message === "event already passed") {
-      return res.status(400).json({
-        success: false,
-        message,
-      });
-    }
-
-    res.status(500).json({
-      success: false,
-      message: "Internal Server Error",
-    });
+    next(error);
   }
 };
 
