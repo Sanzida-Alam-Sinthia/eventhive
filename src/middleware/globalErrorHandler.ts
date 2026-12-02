@@ -14,9 +14,12 @@ const globalErrorHandler = (
   const message =
     err instanceof AppError ? err.message : "Internal Server Error";
 
+  const errors = err instanceof AppError ? err.errors : undefined;
+
   res.status(statusCode).json({
     success: false,
     message,
+    ...(errors !== undefined && { errors }),
   });
 };
 
