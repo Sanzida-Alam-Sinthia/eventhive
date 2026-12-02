@@ -10,20 +10,42 @@ const createBookingIntoDB = async (
   attendee_id: number,
 ) => {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new AppError(400, "Validation Error");
+    throw new AppError(400, "Validation Error", [
+      {
+        field: "body",
+        message: "Invalid request body",
+      },
+    ]);
   }
 
   const { event_id, tickets_booked } = payload;
 
+  const errors: { field: string; message: string }[] = [];
+
   if (
     !Number.isInteger(event_id) ||
     event_id <= 0 ||
-    event_id > 2147483647 ||
+    event_id > 2147483647
+  ) {
+    errors.push({
+      field: "event_id",
+      message: "Invalid event ID",
+    });
+  }
+
+  if (
     !Number.isInteger(tickets_booked) ||
     tickets_booked <= 0 ||
     tickets_booked > 2147483647
   ) {
-    throw new AppError(400, "Validation Error");
+    errors.push({
+      field: "tickets_booked",
+      message: "Must be at least 1",
+    });
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, "Validation Error", errors);
   }
 
   const event = await pool.query(

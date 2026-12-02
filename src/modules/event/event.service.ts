@@ -15,6 +15,15 @@ const createEventIntoDB = async (
   },
   organizer_id: number,
 ) => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AppError(400, "Validation Error", [
+      {
+        field: "body",
+        message: "Invalid request body",
+      },
+    ]);
+  }
+
   const {
     title,
     description,
@@ -24,6 +33,90 @@ const createEventIntoDB = async (
     total_seats,
     price,
   } = payload;
+
+  const errors: { field: string; message: string }[] = [];
+
+  if (
+    typeof title !== "string" ||
+    title.trim() === "" ||
+    title.length > 255
+  ) {
+    errors.push({
+      field: "title",
+      message: "Invalid title",
+    });
+  }
+
+  if (
+    typeof description !== "string" ||
+    description.trim() === ""
+  ) {
+    errors.push({
+      field: "description",
+      message: "Invalid description",
+    });
+  }
+
+  if (
+    typeof category !== "string" ||
+    category.trim() === "" ||
+    category.length > 100
+  ) {
+    errors.push({
+      field: "category",
+      message: "Invalid category",
+    });
+  }
+
+  if (
+    typeof date !== "string" ||
+    date.trim() === "" ||
+    Number.isNaN(Date.parse(date))
+  ) {
+    errors.push({
+      field: "date",
+      message: "Invalid date",
+    });
+  }
+
+  if (
+    typeof location !== "string" ||
+    location.trim() === ""
+  ) {
+    errors.push({
+      field: "location",
+      message: "Invalid location",
+    });
+  }
+
+  if (
+    typeof total_seats !== "number" ||
+    !Number.isInteger(total_seats) ||
+    total_seats <= 0 ||
+    total_seats > 2147483647
+  ) {
+    errors.push({
+      field: "total_seats",
+      message: "Invalid total seats",
+    });
+  }
+
+  if (
+    typeof price !== "number" ||
+    !Number.isFinite(price) ||
+    price < 0 ||
+    price > 99999999.99 ||
+    Number(price.toFixed(2)) !== price
+  ) {
+    errors.push({
+      field: "price",
+      message: "Invalid price",
+    });
+  }
+
+  if (errors.length > 0) {
+    throw new AppError(400, "Validation Error", errors);
+  }
 
   const event = await pool.query(
     `
@@ -138,7 +231,12 @@ const updateEventIntoDB = async (
   }
 
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new AppError(400, "Validation Error");
+    throw new AppError(400, "Validation Error", [
+      {
+        field: "body",
+        message: "Invalid request body",
+      },
+    ]);
   }
 
   const updatableFields = [
@@ -153,6 +251,7 @@ const updateEventIntoDB = async (
 
   const fields: string[] = [];
   const values: (string | number)[] = [];
+  const errors: { field: string; message: string }[] = [];
 
   for (const field of updatableFields) {
     const value = payload[field];
@@ -165,7 +264,11 @@ const updateEventIntoDB = async (
           value <= 0 ||
           value > 2147483647
         ) {
-          throw new AppError(400, "Invalid total seats");
+          errors.push({
+            field,
+            message: "Invalid total seats",
+          });
+          continue;
         }
       } else if (field === "price") {
         if (
@@ -175,22 +278,38 @@ const updateEventIntoDB = async (
           value > 99999999.99 ||
           Number(value.toFixed(2)) !== value
         ) {
-          throw new AppError(400, "Invalid price");
+          errors.push({
+            field,
+            message: "Invalid price",
+          });
+          continue;
         }
       } else {
         if (typeof value !== "string" || value.trim() === "") {
-          throw new AppError(400, `Invalid ${field}`);
+          errors.push({
+            field,
+            message: `Invalid ${field}`,
+          });
+          continue;
         }
 
         if (field === "date" && Number.isNaN(Date.parse(value))) {
-          throw new AppError(400, "Invalid date");
+          errors.push({
+            field,
+            message: "Invalid date",
+          });
+          continue;
         }
 
         if (
           (field === "title" && value.length > 255) ||
           (field === "category" && value.length > 100)
         ) {
-          throw new AppError(400, `Invalid ${field}`);
+          errors.push({
+            field,
+            message: `Invalid ${field}`,
+          });
+          continue;
         }
       }
 
@@ -199,8 +318,17 @@ const updateEventIntoDB = async (
     }
   }
 
+  if (errors.length > 0) {
+    throw new AppError(400, "Validation Error", errors);
+  }
+
   if (fields.length === 0) {
-    throw new AppError(400, "No fields provided for update");
+    throw new AppError(400, "Validation Error", [
+      {
+        field: "body",
+        message: "No fields provided for update",
+      },
+    ]);
   }
 
   if (payload.total_seats !== undefined) {

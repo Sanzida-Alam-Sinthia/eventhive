@@ -31,7 +31,16 @@ const getAllEvents = async (
   next: NextFunction,
 ) => {
   try {
-    const search = req.query.search as string | undefined;
+    const search = req.query.search;
+    
+    if (search !== undefined && typeof search !== "string") {
+  throw new AppError(400, "Validation Error", [
+    {
+      field: "search",
+      message: "Invalid search query",
+    },
+  ]);
+}
 
     const result = await eventService.getAllEventsFromDB(search);
 
@@ -54,8 +63,13 @@ const getSingleEvent = async (
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
-      throw new AppError(400, "Invalid event ID");
-    }
+  throw new AppError(400, "Validation Error", [
+    {
+      field: "id",
+      message: "Invalid event ID",
+    },
+  ]);
+}
 
     const result = await eventService.getSingleEventFromDB(id);
 
@@ -82,9 +96,14 @@ const updateEvent = async (
     const id = Number(req.params.id);
     const organizer_id = req.user!.id;
 
-    if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
-      throw new AppError(400, "Invalid event ID");
-    }
+   if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+  throw new AppError(400, "Validation Error", [
+    {
+      field: "id",
+      message: "Invalid event ID",
+    },
+  ]);
+}
 
     const result = await eventService.updateEventIntoDB(
       id,
@@ -110,10 +129,15 @@ const deleteEvent = async (
   try {
     const id = Number(req.params.id);
     const organizer_id = req.user!.id;
-
+    
     if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
-      throw new AppError(400, "Invalid event ID");
-    }
+  throw new AppError(400, "Validation Error", [
+    {
+      field: "id",
+      message: "Invalid event ID",
+    },
+  ]);
+}
 
     const result = await eventService.deleteEventFromDB(
       id,

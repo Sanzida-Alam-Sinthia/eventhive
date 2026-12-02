@@ -55,10 +55,14 @@ const cancelBooking = async (
   try {
     const id = Number(req.params.id);
     const attendee_id = req.user!.id;
-
     if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
-      throw new AppError(400, "invalid id");
-    }
+  throw new AppError(400, "Validation Error", [
+    {
+      field: "id",
+      message: "invalid id",
+    },
+  ]);
+}
 
     const result = await bookingService.cancelBookingFromDB(
       id,
