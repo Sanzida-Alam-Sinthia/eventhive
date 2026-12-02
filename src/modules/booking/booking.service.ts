@@ -129,7 +129,7 @@ const getUserBookingsFromDB = async (attendee_id: number) => {
       json_build_object(
         'id', events.id,
         'title', events.title,
-        'date', events.date,
+       'date', TO_CHAR(events.date AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         'location', events.location
       ) AS event,
       bookings.tickets_booked,

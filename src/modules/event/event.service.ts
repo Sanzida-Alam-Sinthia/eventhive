@@ -207,6 +207,7 @@ const getSingleEventFromDB = async (id: number) => {
 const updateEventIntoDB = async (
   id: number,
   organizer_id: number,
+  role: string,
   payload: {
     title?: string;
     description?: string;
@@ -226,9 +227,9 @@ const updateEventIntoDB = async (
     throw new AppError(404, "event not found");
   }
 
-  if (event.rows[0].organizer_id !== organizer_id) {
-    throw new AppError(403, "not the owner");
-  }
+  if (role !== "organizer" || event.rows[0].organizer_id !== organizer_id) {
+  throw new AppError(403, "not the owner");
+}
 
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AppError(400, "Validation Error", [
@@ -379,6 +380,7 @@ const updateEventIntoDB = async (
 const deleteEventFromDB = async (
   id: number,
   organizer_id: number,
+  role: string,
 ) => {
   const event = await pool.query(
     `SELECT * FROM events WHERE id = $1`,
@@ -388,10 +390,9 @@ const deleteEventFromDB = async (
   if (event.rowCount === 0) {
     throw new AppError(404, "event not found");
   }
-
-  if (event.rows[0].organizer_id !== organizer_id) {
-    throw new AppError(403, "not the owner");
-  }
+  if (role !== "organizer" || event.rows[0].organizer_id !== organizer_id) {
+  throw new AppError(403, "not the owner");
+}
 
   const bookings = await pool.query(
     `

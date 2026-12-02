@@ -108,6 +108,7 @@ const updateEvent = async (
     const result = await eventService.updateEventIntoDB(
       id,
       organizer_id,
+      req.user!.role,
       req.body,
     );
 
@@ -142,6 +143,7 @@ const deleteEvent = async (
     const result = await eventService.deleteEventFromDB(
       id,
       organizer_id,
+      req.user!.role,
     );
 
     res.status(200).json({
