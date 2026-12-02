@@ -5,7 +5,7 @@ EventHive is a scalable and modular backend platform designed to simplify event 
 
 ## Live Deployment URL
 
-Coming soon.
+https://eventhive-phi-flame.vercel.app/
 
 ## Interview Video
 
@@ -45,17 +45,11 @@ https://drive.google.com/drive/folders/1wuTkgaLRVCBkH08pIQjFJIvWgNbYqnUJ?usp=dri
    npm run dev
    ```
 
-The server will be available at `http://localhost:3000`.
+
 
 ## Authentication
 
-Protected endpoints require a JWT token in the Authorization header.
-
-```text
-Authorization: Bearer <JWT_TOKEN>
-```
-
-Both raw JWT tokens and Bearer tokens are supported.
+Protected endpoints require a JWT token in the `Authorization` header, with or without the `Bearer` prefix.
 
 ## API Documentation
 
